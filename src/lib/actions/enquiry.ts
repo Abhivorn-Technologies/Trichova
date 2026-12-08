@@ -54,3 +54,21 @@ export async function getEnquiries() {
     };
   }
 }
+
+export async function updateEnquiryStatus(
+  id: string,
+  status: "new" | "contacted" | "converted" | "closed"
+) {
+  try {
+    await connectToDatabase();
+    await Enquiry.findByIdAndUpdate(id, { status });
+    return { success: true };
+  } catch (error: unknown) {
+    const err = error as { message?: string };
+    console.error("Error updating enquiry status:", error);
+    return {
+      success: false,
+      error: err?.message || "Failed to update status",
+    };
+  }
+}

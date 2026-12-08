@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { Phone, MessageCircle, Send, CheckCircle2, ArrowRight } from "lucide-react";
+import { Phone, MessageCircle, CheckCircle2, ArrowRight, CreditCard, AlertCircle, ShieldCheck, Lock, ChevronDown } from "lucide-react";
 
 import { sendEnquiryEmail } from "@/lib/emailjs";
-import { submitEnquiry } from "@/lib/actions/enquiry";
+import { initiateRazorpayCheckout } from "@/lib/razorpay";
+
+const CONSULTATION_FEE_PAISE = 49900; // INR 499
 
 const concerns = [
   "Receding Hairline",
@@ -29,30 +31,52 @@ export default function ConsultationCTA() {
   });
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [paymentId, setPaymentId] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setErrorMessage(null);
     setLoading(true);
 
-    const payload = {
-      ...formData,
-      source: "Consultation CTA",
-    };
+    await initiateRazorpayCheckout({
+      amountPaise: CONSULTATION_FEE_PAISE,
+      currency: "INR",
+      receipt: `consult_${Date.now()}`,
+      description: "Priority Doctor Hair Consultation (INR 499)",
+      customer: {
+        name: formData.name,
+        email: formData.email,
+        phone: formData.phone,
+      },
+      booking: {
+        concern: formData.concern,
+        message: formData.message,
+        source: "Priority Consultation (Razorpay)",
+      },
+      onSuccess: ({ paymentId: verifiedPaymentId, orderId }) => {
+        setPaymentId(verifiedPaymentId);
+        setSubmitted(true);
+        setLoading(false);
 
-    try {
-      // 1. Save enquiry in database
-      await submitEnquiry(payload);
-
-      // 2. Send email via EmailJS
-      await sendEnquiryEmail(payload);
-
-      setSubmitted(true);
-    } catch (err) {
-      console.error("Submission error:", err);
-      setSubmitted(true);
-    } finally {
-      setLoading(false);
-    }
+        const payload = {
+          ...formData,
+          message: `${formData.message ? formData.message + " | " : ""}Paid INR 499 | Payment ID: ${verifiedPaymentId} | Order ID: ${orderId}`,
+          source: "Priority Consultation (Razorpay)",
+        };
+        void sendEnquiryEmail(payload).catch((err) => {
+          console.error("Post-payment EmailJS error:", err);
+        });
+      },
+      onError: (msg) => {
+        setErrorMessage(msg);
+        setLoading(false);
+      },
+      onDismiss: () => {
+        setErrorMessage("Payment modal was closed before completion.");
+        setLoading(false);
+      },
+    });
   };
 
   return (
@@ -84,7 +108,7 @@ export default function ConsultationCTA() {
           >
             <span className="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-white/5 border border-gold/20 text-ivory/90 text-sm font-medium">
               <div className="w-2 h-2 rounded-full bg-gold animate-pulse" />
-              Free Consultation — No Obligation
+              Priority Doctor Consultation — ₹499
             </span>
           </motion.div>
           <motion.h2
@@ -107,7 +131,7 @@ export default function ConsultationCTA() {
             className="text-ivory/70 text-lg max-w-2xl mx-auto"
           >
             Get a personalized treatment plan from our senior hair surgeon. 
-            Free consultation — no pressure, just expert advice.
+            Book your 1-on-1 clinical evaluation and scalp assessment today.
           </motion.p>
         </div>
 
@@ -129,12 +153,16 @@ export default function ConsultationCTA() {
                   <CheckCircle2 size={40} className="text-gold" />
                 </div>
                 <h3 className="font-serif font-bold text-white text-2xl mb-3">
-                  Thank You, {formData.name || "Friend"}!
+                  Booking Confirmed, {formData.name || "Friend"}!
                 </h3>
                 <p className="text-white/60 leading-relaxed mb-6">
-                  Your consultation request has been received. Our team will contact you within 
-                  24 hours to schedule your free consultation.
+                  Your priority doctor consultation is confirmed and payment has been verified. Our clinic coordinator will reach out shortly with your appointment slot.
                 </p>
+                {paymentId && (
+                  <div className="mb-4 p-3 rounded-xl bg-gold/10 border border-gold/30 text-gold text-xs font-mono">
+                    Payment Reference: {paymentId}
+                  </div>
+                )}
                 <div className="p-4 rounded-2xl bg-white/5 border border-white/10 text-white/50 text-sm">
                   In the meantime, feel free to WhatsApp us for instant assistance.
                 </div>
@@ -146,7 +174,35 @@ export default function ConsultationCTA() {
                 id="consultation-form"
                 suppressHydrationWarning
               >
-                <h3 className="font-bold text-white text-xl mb-6">Book Your Free Consultation</h3>
+                <h3 className="font-serif font-bold text-white text-xl mb-4">Book Your Consultation</h3>
+
+                {/* Consultation Fee Card */}
+                <div className="mb-5 p-4 rounded-2xl bg-gradient-to-r from-gold/15 via-gold/5 to-transparent border border-gold/30 flex items-center justify-between gap-3">
+                  <div className="flex items-start gap-3">
+                    <div className="w-9 h-9 rounded-xl bg-gold/20 border border-gold/30 flex items-center justify-center flex-shrink-0 mt-0.5">
+                      <ShieldCheck size={18} className="text-gold" />
+                    </div>
+                    <div>
+                      <div className="text-white font-semibold text-sm leading-snug">
+                        Doctor Consultation Fee
+                      </div>
+                      <div className="text-white/55 text-xs mt-0.5">
+                        Scalp analysis &amp; personalized treatment plan
+                      </div>
+                    </div>
+                  </div>
+                  <div className="text-right flex-shrink-0">
+                    <div className="text-gold font-bold text-xl leading-none">₹499</div>
+                    <div className="text-white/40 text-[10px] uppercase tracking-wider mt-1">One-time</div>
+                  </div>
+                </div>
+
+                {errorMessage && (
+                  <div className="mb-4 p-3 rounded-xl bg-red-500/15 border border-red-400/30 text-red-200 text-xs flex items-start gap-2">
+                    <AlertCircle size={16} className="flex-shrink-0 mt-0.5 text-red-400" />
+                    <span>{errorMessage}</span>
+                  </div>
+                )}
 
                 <div className="space-y-4">
                   {/* Name */}
@@ -204,21 +260,30 @@ export default function ConsultationCTA() {
                     <label className="block text-white/60 text-sm mb-1.5 font-medium">
                       Primary Concern *
                     </label>
-                    <select
-                      id="form-concern"
-                      value={formData.concern}
-                      onChange={(e) => setFormData({ ...formData, concern: e.target.value })}
-                      required
-                      suppressHydrationWarning
-                      className="w-full px-4 py-3 rounded-xl bg-navy-900 border border-white/10 text-white focus:outline-none focus:border-gold/50 transition-all duration-200 text-sm appearance-none"
-                    >
-                      <option value="" className="text-slate-400">Select your concern</option>
-                      {concerns.map((c) => (
-                        <option key={c} value={c} className="text-navy-900 bg-ivory">
-                          {c}
-                        </option>
-                      ))}
-                    </select>
+                    <div className="relative">
+                      <select
+                        id="form-concern"
+                        value={formData.concern}
+                        onChange={(e) => setFormData({ ...formData, concern: e.target.value })}
+                        required
+                        suppressHydrationWarning
+                        style={{ colorScheme: "dark" }}
+                        className={`w-full px-4 py-3 pr-10 rounded-xl bg-white/5 border border-white/10 focus:outline-none focus:border-gold/50 focus:bg-white/10 transition-all duration-200 text-sm appearance-none cursor-pointer ${
+                          formData.concern ? "text-white" : "text-white/30"
+                        }`}
+                      >
+                        <option value="" className="bg-slate-900 text-slate-400">Select your concern</option>
+                        {concerns.map((c) => (
+                          <option key={c} value={c} className="bg-slate-900 text-white">
+                            {c}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown
+                        size={16}
+                        className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-white/50"
+                      />
+                    </div>
                   </div>
 
                   {/* Message */}
@@ -251,15 +316,20 @@ export default function ConsultationCTA() {
                           <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                           <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
                         </svg>
-                        Submitting...
+                        Opening Payment...
                       </>
                     ) : (
                       <>
-                        Book Free Consultation
-                        <Send size={16} />
+                        Pay ₹499 & Book Priority Consultation
+                        <CreditCard size={16} />
                       </>
                     )}
                   </button>
+
+                  <div className="flex items-center justify-center gap-1.5 text-white/45 text-xs">
+                    <Lock size={12} className="text-gold/70" />
+                    <span>Secured by Razorpay · UPI, Cards &amp; NetBanking</span>
+                  </div>
 
                   <p className="text-white/30 text-xs text-center">
                     By submitting, you agree to our privacy policy. We never share your data.
@@ -321,7 +391,7 @@ export default function ConsultationCTA() {
             {/* Benefits reminder */}
             <div className="glass rounded-2xl p-6 border border-white/10">
               <div className="text-white/60 text-xs uppercase tracking-widest font-semibold mb-4">
-                Free Consultation Includes
+                Consultation Includes
               </div>
               <div className="space-y-3">
                 {[

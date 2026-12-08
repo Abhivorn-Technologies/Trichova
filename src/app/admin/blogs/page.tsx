@@ -2,7 +2,7 @@ import React from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { getAllPostsAdmin } from "@/lib/actions/blog";
-import { Plus, FileText, CheckCircle2, AlertCircle } from "lucide-react";
+import { Plus, FileText, CheckCircle2, AlertCircle, CalendarCheck } from "lucide-react";
 import AdminPostActions from "@/components/admin/AdminPostActions";
 import AdminLogoutButton from "@/components/admin/AdminLogoutButton";
 import { formatImageUrl } from "@/lib/utils";
@@ -30,6 +30,18 @@ export default async function AdminBlogsPage() {
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
+            <Link
+              href="/admin/blogs"
+              className="inline-flex items-center gap-1.5 sm:gap-2 bg-amber-500/15 text-amber-300 font-semibold text-xs md:text-sm px-3 py-1.5 sm:px-4 sm:py-2 md:px-5 md:py-2.5 rounded-full border border-amber-500/30"
+            >
+              <FileText className="w-3.5 h-3.5 md:w-4 md:h-4" /> Blog Management
+            </Link>
+            <Link
+              href="/admin/bookings"
+              className="inline-flex items-center gap-1.5 sm:gap-2 bg-slate-800 hover:bg-slate-700 text-white font-semibold text-xs md:text-sm px-3 py-1.5 sm:px-4 sm:py-2 md:px-5 md:py-2.5 rounded-full transition-all border border-slate-700"
+            >
+              <CalendarCheck className="w-3.5 h-3.5 md:w-4 md:h-4" /> Consultations
+            </Link>
             <Link
               href="/admin/blogs/new"
               className="inline-flex items-center gap-1.5 sm:gap-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs sm:text-xs md:text-sm px-3 py-1.5 sm:px-4 sm:py-2 md:px-5 md:py-2.5 rounded-full transition-all shadow-lg shadow-amber-500/20"

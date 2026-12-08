@@ -83,6 +83,10 @@ export default function RootLayout({
             gtag('config', 'G-H79FX4SS38');
           `}
         </Script>
+        <Script
+          src="https://checkout.razorpay.com/v1/checkout.js"
+          strategy="afterInteractive"
+        />
       </head>
       <body className={`${inter.variable} ${playfair.variable} font-sans antialiased bg-slate-950 text-slate-100`} suppressHydrationWarning>
         <ConditionalLayoutWrapper>{children}</ConditionalLayoutWrapper>
